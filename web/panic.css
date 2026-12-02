@@ -1,0 +1,40 @@
+/* «Kernel panic» на месте ленты, пока хаб не отвечает или грузится (просьба владельца 02.12, m1892660: только unix-темы).
+   Отдельный файл из поля "css" манифеста: сервер вставляет его в страницу сразу, до кода плагина. Экран нужен и тогда,
+   когда ядро перезапускается и код плагина ещё не пришёл (он грузится только после первого снимка), поэтому unix-тема
+   узнаётся не только по классу unix-theme (его ставит код), но и по фону темы — style query (тема ставит фон до снимка).
+   Признаки: #banner[data-conn] — страница потеряла связь (api.js setConn); #list пустой — первого снимка ещё нет
+   (тогда экран — через 1.5 с, чтобы обычная загрузка не мигала паникой). Внизу — надпись страницы «подключаюсь… через N с». */
+:root.unix-theme body { --upanic: 1; }
+@container style(--background: #1d2021) or style(--background: #1e2326) { body { --upanic: 1; } }
+
+@keyframes upanic-in { from { visibility: hidden; } to { visibility: visible; } }
+@container style(--upanic: 1) {
+  main:has(> #banner[data-conn])::after, .app:has(#list:empty) > main::after {
+    content: "Kernel panic - not syncing: hub-core: Attempted to kill init! exitcode=0x0000000b\A"
+      "CPU: 0 PID: 1 Comm: hubd Tainted: G      D W         6.6.6-hub #1\A"
+      "Hardware name: Agents Hub/Owner Desk, BIOS 1.0 12/2026\A"
+      "Call Trace:\A"
+      " <TASK>\A"
+      "  dump_stack_lvl+0x48/0x70\A"
+      "  panic+0x1a4/0x3b0\A"
+      "  do_exit.cold+0x15/0x15\A"
+      "  sse_stream_lost+0x2c/0x40 [hub_web]\A"
+      "  designer_repaint_everything+0x1f/0x80 [hub_agents]\A"
+      "  devops_restart_just_once_more+0x99/0x99 [hub_agents]\A"
+      "  hub_dev_fix_and_ship+0x42/0x42 [hub_agents]\A"
+      "  critic_disagree+0xbad/0xc0ffee [hub_agents]\A"
+      "  wait_for_owner_yes+0x0/0xffffffff [hub_core]\A"
+      "  coffee_not_found+0x0/0x418 [teapot]\A"
+      " </TASK>\A"
+      "Kernel Offset: disabled\A"
+      "---[ end Kernel panic - not syncing: hub-core: Attempted to kill init! exitcode=0x0000000b ]---";
+    position: absolute; inset: 0; z-index: 65; padding: var(--space-6) var(--space-7);
+    background: var(--background); color: var(--foreground);
+    font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5;
+    white-space: pre-wrap; overflow: hidden; text-align: start; }
+  .app:has(#list:empty) > main::after { animation: upanic-in 0s 1.5s both; }
+  /* надпись страницы о подключении — внизу экрана паники, мелко; клик по ней, как и раньше, — «повторить сейчас» */
+  main:has(> #banner[data-conn]) > #banner {
+    position: absolute; inset: auto 0 0; z-index: 66;   /* над лампой записи (fixed, 60) */ padding: var(--space-3) var(--space-7);
+    background: transparent; border: 0; color: var(--muted-foreground); font-family: var(--font-mono); animation: none; }
+}

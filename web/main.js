@@ -12,6 +12,7 @@ const sync = () => document.documentElement.classList.toggle("unix-theme", isUni
 
 export default function register(hub) {
   hub.addStyle("web/style.css");
+  hub.addStyle("web/panic.css");   // ядро 1.37+ уже вставило его из поля "css" (тогда ничего не добавит); старое — только так
   sync();
   window.addEventListener("hub-theme", sync);   // сменили тему в «Настройках» или ссылкой
   window.addEventListener("storage", (e) => { if (e.key === "hub.theme") sync(); });   // другая вкладка
