@@ -1,15 +1,26 @@
-/* «Kernel panic» на месте ленты, пока хаб не отвечает или грузится (просьба владельца 02.12, m1892660: только unix-темы).
-   Отдельный файл из поля "css" манифеста: сервер вставляет его в страницу сразу, до кода плагина. Экран нужен и тогда,
-   когда ядро перезапускается и код плагина ещё не пришёл (он грузится только после первого снимка), поэтому unix-тема
-   узнаётся не только по классу unix-theme (его ставит код), но и по фону темы — style query (тема ставит фон до снимка).
-   Признаки: #banner[data-conn] — страница потеряла связь (api.js setConn); #list пустой — первого снимка ещё нет
-   (тогда экран — через 1.5 с, чтобы обычная загрузка не мигала паникой). Внизу — надпись страницы «подключаюсь… через N с». */
+/* Шуточные экраны ядра на месте ленты в unix-темах (просьбы владельца 02.12: m1892578/m1892660 — паника, пока хаб не
+   отвечает; к 1.19.0 — «пока грузится бы показывать загрузку ядра»):
+   - страница грузится (первого снимка ещё нет, #list пустой) — лог загрузки ядра, строки появляются по одной;
+   - связь пропала при открытой странице (#banner[data-conn], список уже есть) — kernel panic.
+   Внизу обоих — надпись страницы «Подключаемся к хабу… · через N с» (её клик — «повторить сейчас»).
+   Отдельный файл из поля "css" манифеста: сервер вставляет его в страницу сразу, до кода плагина (код грузится только
+   после первого снимка), поэтому unix-тема узнаётся не только по классу unix-theme (его ставит код), но и по фону темы —
+   style query (тема ставит фон до снимка). Меняешь фон темы — поправь и здесь. */
 :root.unix-theme body { --upanic: 1; }
 @container style(--background: #1d2021) or style(--background: #1e2326) { body { --upanic: 1; } }
 
 @keyframes upanic-in { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes uboot-type { from { max-height: 0; } to { max-height: calc(16 * 1.5em); } }
 @container style(--upanic: 1) {
-  main:has(> #banner[data-conn])::after, .app:has(#list:empty) > main::after {
+  /* общий вид обоих экранов: моноширинный текст темы поверх ленты */
+  .app:not(:has(#list:empty)) > main:has(> #banner[data-conn])::after, .app:has(#list:empty) > main::after {
+    position: absolute; inset: 0; z-index: 65; padding: var(--space-6) var(--space-7);
+    background: var(--background); color: var(--foreground);
+    font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5;
+    white-space: pre-wrap; overflow: hidden; text-align: start; }
+
+  /* связь пропала — паника */
+  .app:not(:has(#list:empty)) > main:has(> #banner[data-conn])::after {
     content: "Kernel panic - not syncing: hub-core: Attempted to kill init! exitcode=0x0000000b\A"
       "CPU: 0 PID: 1 Comm: hubd Tainted: G      D W         6.6.6-hub #1\A"
       "Hardware name: Agents Hub/Owner Desk, BIOS 1.0 12/2026\A"
@@ -27,14 +38,36 @@
       "  coffee_not_found+0x0/0x418 [teapot]\A"
       " </TASK>\A"
       "Kernel Offset: disabled\A"
-      "---[ end Kernel panic - not syncing: hub-core: Attempted to kill init! exitcode=0x0000000b ]---";
-    position: absolute; inset: 0; z-index: 65; padding: var(--space-6) var(--space-7);
-    background: var(--background); color: var(--foreground);
-    font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.5;
-    white-space: pre-wrap; overflow: hidden; text-align: start; }
-  .app:has(#list:empty) > main::after { animation: upanic-in 0s 1.5s both; }
-  /* надпись страницы о подключении — внизу экрана паники, мелко; клик по ней, как и раньше, — «повторить сейчас» */
+      "---[ end Kernel panic - not syncing: hub-core: Attempted to kill init! exitcode=0x0000000b ]---"; }
+
+  /* страница грузится — лог загрузки: фон сразу (::before), строки (::after) — по одной, 16 строк за 3.2 с.
+     Через 0.5 с: обычная загрузка короче и не мигает логом */
+  .app:has(#list:empty) > main::before {
+    content: ""; position: absolute; inset: 0; z-index: 64; background: var(--background);
+    animation: upanic-in 0s 0.5s both; }
+  .app:has(#list:empty) > main::after {
+    inset: 0 0 auto; box-sizing: content-box; padding-bottom: 0;
+    animation: upanic-in 0s 0.5s both, uboot-type 3.2s steps(16, end) 0.5s both;
+    content: "[    0.000000] Linux version 6.6.6-hub (designer@hub) (gcc 13.2.1) #1 SMP PREEMPT_DYNAMIC\A"
+      "[    0.000000] Command line: BOOT_IMAGE=/vmlinuz-hub root=/dev/owner ro quiet theme=calm\A"
+      "[    0.004012] Memory: 640K available (ought to be enough for anybody)\A"
+      "[    0.031337] hub_core: mounting /journal ... ok\A"
+      "[    0.104211] hub_agents: loading 18 specialists, 1 critic, 0 interns\A"
+      "[    0.177000] devops: probing clusters ... all green (probably)\A"
+      "[    0.231822] sre: nothing to report, suspicious\A"
+      "[    0.402117] designer: repainting everything in calm amber\A"
+      "[    0.513370] critic: disagrees with the previous line\A"
+      "[    0.777777] teapot: coffee not found, continuing anyway\A"
+      "[    1.000000] hub_web: waiting for the first snapshot ...\A"
+      "[  OK  ] Mounted /home/owner/ideas.\A"
+      "[  OK  ] Started hub-core.service - Agents Hub.\A"
+      "[  OK  ] Reached target Session List.\A"
+      "         Starting hub-web.service - the page ...\A"
+      "         Waiting for owner's yes ..."; }
+
+  /* надпись страницы о подключении — внизу экрана, мелко; клик по ней, как и раньше, — «повторить сейчас» */
   main:has(> #banner[data-conn]) > #banner {
-    position: absolute; inset: auto 0 0; z-index: 66;   /* над лампой записи (fixed, 60) */ padding: var(--space-3) var(--space-7);
+    position: absolute; inset: auto 0 0; z-index: 66;   /* над лампой записи (fixed, 60) */
+    padding: var(--space-3) var(--space-7);
     background: transparent; border: 0; color: var(--muted-foreground); font-family: var(--font-mono); animation: none; }
 }
